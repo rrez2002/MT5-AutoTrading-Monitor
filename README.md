@@ -6,11 +6,20 @@ A self-contained C#/.NET 10 background application for x64 Windows 10/11. When M
 
 The Options dialog is briefly visible and modal during recovery. The monitor waits while MT5 is minimized, behind another application, or showing another modal dialog.
 
+## How recovery works
+
+1. The monitor polls the selected MT5 installation, with a default delay of 350 ms between passes. An unchecked toolbar indication or a newly seen OFF event in the terminal Journal queues a settings check. Toolbar and Journal readings can lag.
+2. Recovery waits for the selected terminal to be restored and active. If MT5 is minimized, restore it and bring it to the foreground. An existing dialog can also delay recovery.
+3. The monitor opens **Tools → Options → Expert Advisors** and reads the global **Allow algorithmic trading** checkbox. It closes the dialog if the option is already on. If the option is off, it enables it, applies the change, then reopens Options and reads it again.
+4. The log records the result. If the change was submitted and verification is unavailable, the result stays unconfirmed. Recovery uses the global terminal setting. Individual Expert Advisor permissions are managed separately in MT5.
+
+The toolbar button and Ctrl+E each toggle the current setting. In the live test, the toolbar could still show unchecked after the terminal enabled trading. The Options check lets the monitor read the checkbox before acting and verify the saved setting afterward. Unsupported interface labels or missed disable evidence can prevent recovery.
+
 ## Install once and run automatically
 
 Run the installer once. It starts the monitor immediately and schedules it to start again when you sign in after a Windows restart. You can close PowerShell after installation.
 
-Extract the complete release ZIP. From the extracted directory, run the following in 64-bit PowerShell as the Windows user who runs MT5. Substitute the full executable path for the installation you want to watch.
+Download and extract the complete Windows x64 ZIP. [Release v1.1.0](https://github.com/rrez2002/MT5-AutoTrading-Monitor/releases/tag/v1.1.0) From the extracted directory, run the following in 64-bit PowerShell as the Windows user who runs MT5. Substitute the full executable path for the installation you want to watch.
 
 ```powershell
 .\scripts\Install.ps1 -TerminalPath 'C:\Program Files\MetaTrader 5\terminal64.exe'
@@ -33,11 +42,11 @@ $monitor = "$env:LOCALAPPDATA\MT5-AutoTrading-Monitor"
 & "$monitor\MT5-AutoTrading-Monitor.exe" --once | Out-String
 ```
 
-The snapshot reports these fields.
+The snapshot reads the terminal once. Recovery results are recorded by the background worker and appear in its JSONL log.
 
 | Field | Meaning |
 |---|---|
-| GlobalState | Always UNKNOWN in this release. Both available sources can lag the effective permission. |
+| GlobalState | Always UNKNOWN in this release. The toolbar and Journal can lag. Check the background log’s Recovery field to see whether the saved setting was verified. |
 | Target.Availability | RUNNING, CLOSED (no matching process in this session), UNAVAILABLE, or AMBIGUOUS. |
 | Target.Toolbar | CHECKED or UNCHECKED is the displayed button state. UNKNOWN indicates missing identity, an unsupported resource, a modal window, a timeout or an indeterminate control. |
 | LastJournalEvent | Last recognized terminal-wide ON/OFF event from the monitored process's lifetime, with its local terminal timestamp. Null means no qualifying event was found. |
