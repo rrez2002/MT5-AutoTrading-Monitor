@@ -15,6 +15,12 @@ The Options dialog is briefly visible and modal during recovery. The monitor wai
 
 The toolbar button and Ctrl+E each toggle the current setting. In the live test, the toolbar could still show unchecked after the terminal enabled trading. The Options check lets the monitor read the checkbox before acting and verify the saved setting afterward. Unsupported interface labels or missed disable evidence can prevent recovery.
 
+## Requirements
+
+- Windows 10 or 11 x64, MetaTrader 5, and PowerShell for the installer.
+- The release includes the .NET runtime. **Installing and running the release requires no separate .NET runtime or SDK installation.** Building from source requires the .NET 10 SDK.
+- Run the monitor and MT5 in the same Windows user session. Recovery depends on recognizable English MT5 controls.
+
 ## Install once and run automatically
 
 Run the installer once. It starts the monitor immediately and schedules it to start again when you sign in after a Windows restart. You can close PowerShell after installation.
@@ -33,7 +39,7 @@ For Journal events, the installer looks for a single matching data folder. If ne
 
 Installation starts the monitor immediately and creates a limited-privilege, interactive Task Scheduler task at user logon. It installs the executable and configuration in `%LOCALAPPDATA%\MT5-AutoTrading-Monitor`. Windows desktop access requires the same signed-in session as the terminal. Use the same normal privilege level for both programs. Enterprise task registration restrictions or process access restrictions may prevent startup or inspection. The executable is unsigned. No EA, service, Python installation, terminal plugin, MCP connection or risk engine is required.
 
-Rerun the installer to change the selected installation or polling interval (250–500 ms). It replaces the current user's monitor task. The task has no execution time limit and permits operation on battery.
+Run the installer from a newly extracted release to upgrade an existing installation. Rerun it with the desired settings to change the selected terminal or polling interval (250–500 ms). It replaces the current user's monitor task. The task has no execution time limit and permits operation on battery.
 
 ## Read a live snapshot
 
