@@ -1,0 +1,95 @@
+# MT5-AutoTrading-Monitor
+
+A self-contained C#/.NET 10 background application for x64 Windows 10/11. **This release runs in monitor-only mode.** A live test showed that MT5 could change its global trading permission while its standard toolbar still exposed the previous check mark. The terminal Journal eventually confirmed the change. Automatically activating that button on the stale reading could turn trading off.
+
+## Install
+
+Extract the complete release ZIP. From the extracted directory, run the following in 64-bit PowerShell as the Windows user who runs MT5. Substitute the full executable path for the installation you want to watch.
+
+```powershell
+.\scripts\Install.ps1 -TerminalPath 'C:\Program Files\MetaTrader 5\terminal64.exe'
+```
+
+For Journal events, the installer looks for a single matching data folder. If necessary, open **File → Open Data Folder** in the selected terminal and supply that directory explicitly.
+
+```powershell
+.\scripts\Install.ps1 -TerminalPath 'D:\Terminals\Demo\terminal64.exe' -DataFolder 'D:\Terminals\Demo' -PollMilliseconds 350
+```
+
+Installation starts the monitor immediately and creates a limited-privilege, interactive Task Scheduler task at user logon. It installs the executable and configuration in `%LOCALAPPDATA%\MT5-AutoTrading-Monitor`. Windows desktop access requires the same signed-in session as the terminal. Use the same normal privilege level for both programs. Enterprise task registration restrictions or process access restrictions may prevent startup or inspection. The executable is unsigned. No EA, service, Python installation, terminal plugin, MCP connection or risk engine is required.
+
+Rerun the installer to change the selected installation or polling interval (250–500 ms). It replaces the current user's monitor task. The task has no execution time limit and permits operation on battery.
+
+## Read a live snapshot
+
+```powershell
+$monitor = "$env:LOCALAPPDATA\MT5-AutoTrading-Monitor"
+& "$monitor\MT5-AutoTrading-Monitor.exe" --once | Out-String
+```
+
+The snapshot reports these fields.
+
+| Field | Meaning |
+|---|---|
+| GlobalState | Always UNKNOWN in this release. Both available sources can lag the effective permission. |
+| Target.Availability | RUNNING, CLOSED (no matching process in this session), UNAVAILABLE, or AMBIGUOUS. |
+| Target.Toolbar | CHECKED or UNCHECKED is the displayed button state. UNKNOWN indicates missing identity, an unsupported resource, a modal window, a timeout or an indeterminate control. |
+| LastJournalEvent | Last recognized terminal-wide ON/OFF event from the monitored process's lifetime, with its local terminal timestamp. Null means no qualifying event was found. |
+| JournalStatus | Whether the monitor is watching the daily Journal, waiting for it, or unable to identify or read it. |
+| Mode | MONITOR_ONLY. Recovery attempts and retries are zero. |
+
+Background polling logs changes as JSON lines in a path-specific `*.jsonl` file under the installation directory. Each log rotates at 1 MiB and keeps one previous file. Entries are historical snapshots. Use `--once` for a fresh reading. Fatal startup errors go to `last-error.txt`. To check the task itself:
+
+```powershell
+$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+Get-ScheduledTask -TaskName "MT5-AutoTrading-Monitor-$sid" | Select-Object TaskName,State
+```
+
+## What the Windows interface exposes
+
+MetaQuotes identifies the toolbar switch and **Tools → Options → Expert Advisors** as controls for the platform-wide permission. Individual EA permissions are separate. [MetaTrader 5 Help](https://www.metatrader5.com/en/terminal/help/algotrading/trade_robots_indicators)
+
+On x64 terminal build 6316 the verified main frame had class `MetaQuotes::MetaTrader::5.00`. Its Standard toolbar was a native `ToolbarWindow32`. The command string for resource `0x8053` identified Algo Trading, and the executable's accelerator table mapped the same command to Ctrl+E. The monitor verifies the exact identified resource text on attachment, finds the command dynamically within the frame's toolbars using TB_COMMANDTOINDEX, and reads TB_GETSTATE. The check bit changed between raw values 4 and 5. The enabled bit describes the button's availability. Localized or changed resource strings can yield UNKNOWN. [TB_COMMANDTOINDEX](https://learn.microsoft.com/en-us/windows/win32/controls/tb-commandtoindex) · [TB_GETSTATE](https://learn.microsoft.com/en-us/windows/win32/controls/tb-getstate)
+
+These reads require neither focus nor a visible screen region. Queries use a 100 ms timeout per toolbar message. Minimized or background windows can retain stale UI state indefinitely. UI Automation depends on the terminal's accessibility provider. A button name or an Invoke action supplies no current state, and TogglePattern exposes a cycling action with no atomic “enable if off” operation. Matching a label twice or polling faster cannot eliminate the race. The monitor never sends keyboard input, mouse input, WM_COMMAND, a toolbar click, or a request to redraw or focus MT5. The investigation established the Win32 behavior under Wine. Native Windows UIA provider behavior remains unverified. [Microsoft Toggle pattern](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-implementingtoggle)
+
+The process selector compares the full executable path in the current session, checks the main frame's class, owner and PID, and requires a unique matching toolbar command. A process restart discards cached control identity and Journal evidence. Access denial or ambiguity fails closed. Distinct installation paths distinguish simultaneous terminals. Multiple processes from the same executable path cannot be selected individually.
+
+Journal monitoring reads only today's UTF-16 terminal `logs\yyyyMMdd.log`. It recognizes complete English platform records from the Experts source for “automated trading is enabled” and “automated trading is disabled.” It checks the install folder or the data folder's `origin.txt`, filters by process start time, and reads at most the most recent 256 KiB per poll. Journal buffering, date rollover, localization, rotation and a large burst of records can delay or omit evidence. It never reads EA-specific MQL5 logs or alters the terminal configuration.
+
+## Verify on your Windows installation
+
+Use a demo or disconnected test installation when manually changing the trading switch. The supplied verification command only observes. Its optional expectations turn mismatches into PowerShell errors.
+
+```powershell
+.\tests\Verify-Live.ps1 -ExpectAvailability RUNNING
+.\tests\Verify-Live.ps1 -ExpectToolbar CHECKED
+.\tests\Verify-Live.ps1 -ExpectToolbar UNCHECKED -ExpectJournal OFF
+```
+
+1. In the target terminal manually set the global button on, then off. Run the corresponding check after each change. Examine the Journal timestamp when using `-ExpectJournal`. The terminal may take time to flush the record.
+2. Repeat with MT5 minimized, resized and behind another application. Compare the displayed mark upon returning. Record any delayed or UNKNOWN reading.
+3. With two installations open, change only the second. Verify the first snapshot still identifies the first executable and PID.
+4. Close the selected terminal. Run `Verify-Live.ps1 -ExpectAvailability CLOSED`. Reopen it, run the RUNNING check, and confirm a new PID or start time. A prior process's Journal event must be absent.
+5. Sign out and back in. Check the task state and the timestamp of the new startup log entry. Remove the task with the command below and confirm it disappears.
+
+The recorded results and environment are in [verification.md](verification.md).
+
+## Remove
+
+```powershell
+.\scripts\Remove.ps1
+```
+
+Removal stops and unregisters the user's scheduled task and deletes its installed executable and settings. Add `-DeleteLogs` to delete its logs. The extracted release folder can be deleted separately.
+
+## Build from source
+
+Use the .NET 10 SDK. From the repository root:
+
+```powershell
+dotnet run --project tests/JournalChecks.csproj
+dotnet publish src/MT5-AutoTrading-Monitor.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -o dist
+```
+
+The release contains the .NET runtime. On first launch it can extract bundled native libraries into the user's .NET temporary cache. Redistribution notices are in `licenses`.
