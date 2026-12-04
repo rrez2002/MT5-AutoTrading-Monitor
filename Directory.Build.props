@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- The GitHub repository uses SHA-256, which the current Source Link provider rejects. -->
+    <EnableSourceControlManagerQueries>false</EnableSourceControlManagerQueries>
+  </PropertyGroup>
+</Project>

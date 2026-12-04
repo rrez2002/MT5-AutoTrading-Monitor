@@ -70,6 +70,7 @@ internal sealed class Journal(string? folder, string terminal)
             {
                 "automated trading is enabled" => "ON",
                 "automated trading is disabled" => "OFF",
+                string text when text.StartsWith("automated trading is disabled because ", StringComparison.Ordinal) => "OFF",
                 _ => null
             };
             if (state == null || !TimeSpan.TryParseExact(fields[2], @"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture, out var time)) continue;

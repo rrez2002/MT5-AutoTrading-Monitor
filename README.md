@@ -2,7 +2,9 @@
 
 [راهنمای فارسی](README.fa.md)
 
-A self-contained C#/.NET 10 background application for x64 Windows 10/11. **This release runs in monitor-only mode.** A live test showed that MT5 could change its global trading permission while its standard toolbar still exposed the previous check mark. The terminal Journal eventually confirmed the change. Automatically activating that button on the stale reading could turn trading off.
+A self-contained C#/.NET 10 background application for x64 Windows 10/11. When MT5 shows evidence that Algo Trading may be off, the monitor waits until the selected terminal is restored and active. It checks the global checkbox in Options, enables it if unchecked, and reopens Options to verify the result.
+
+The Options dialog is briefly visible and modal during recovery. The monitor waits while MT5 is minimized, behind another application, or showing another modal dialog.
 
 ## Install once and run automatically
 
@@ -40,7 +42,8 @@ The snapshot reports these fields.
 | Target.Toolbar | CHECKED or UNCHECKED is the displayed button state. UNKNOWN indicates missing identity, an unsupported resource, a modal window, a timeout or an indeterminate control. |
 | LastJournalEvent | Last recognized terminal-wide ON/OFF event from the monitored process's lifetime, with its local terminal timestamp. Null means no qualifying event was found. |
 | JournalStatus | Whether the monitor is watching the daily Journal, waiting for it, or unable to identify or read it. |
-| Mode | MONITOR_ONLY. Recovery attempts and retries are zero. |
+| Mode | The background worker uses AUTO_RECOVERY. A one-shot snapshot uses MONITOR_ONLY. |
+| Recovery | Pending reason or the result of the most recent recovery attempt. |
 
 Background polling logs changes as JSON lines in a path-specific `*.jsonl` file under the installation directory. Each log rotates at 1 MiB and keeps one previous file. Entries are historical snapshots. Use `--once` for a fresh reading. Fatal startup errors go to `last-error.txt`. To check the task itself:
 
@@ -55,11 +58,11 @@ MetaQuotes identifies the toolbar switch and **Tools → Options → Expert Advi
 
 On x64 terminal build 6316 the verified main frame had class `MetaQuotes::MetaTrader::5.00`. Its Standard toolbar was a native `ToolbarWindow32`. The command string for resource `0x8053` identified Algo Trading, and the executable's accelerator table mapped the same command to Ctrl+E. The monitor verifies the exact identified resource text on attachment, finds the command dynamically within the frame's toolbars using TB_COMMANDTOINDEX, and reads TB_GETSTATE. The check bit changed between raw values 4 and 5. The enabled bit describes the button's availability. Localized or changed resource strings can yield UNKNOWN. [TB_COMMANDTOINDEX](https://learn.microsoft.com/en-us/windows/win32/controls/tb-commandtoindex) · [TB_GETSTATE](https://learn.microsoft.com/en-us/windows/win32/controls/tb-getstate)
 
-These reads require neither focus nor a visible screen region. Queries use a 100 ms timeout per toolbar message. Minimized or background windows can retain stale UI state indefinitely. UI Automation depends on the terminal's accessibility provider. A button name or an Invoke action supplies no current state, and TogglePattern exposes a cycling action with no atomic “enable if off” operation. Matching a label twice or polling faster cannot eliminate the race. The monitor never sends keyboard input, mouse input, WM_COMMAND, a toolbar click, or a request to redraw or focus MT5. The investigation established the Win32 behavior under Wine. Native Windows UIA provider behavior remains unverified. [Microsoft Toggle pattern](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-implementingtoggle)
+These reads require neither focus nor a visible screen region. Queries use a 100 ms timeout per toolbar message. Minimized or background windows can retain stale UI state indefinitely. UI Automation depends on the terminal's accessibility provider. A button name or an Invoke action supplies no current state, and TogglePattern exposes a cycling action with no atomic “enable if off” operation. Matching a label twice or polling faster cannot eliminate the race. Recovery sends targeted window messages to open Options, navigate the tab control and actuate the checkbox and OK button. It validates ownership, labels and state before making a change. It never uses the global toolbar toggle, sends shortcut keys to the desktop, or restores or focuses the MT5 frame. Recovery is limited to two attempts per observed event with at least 15 seconds between attempts. Supported English resources and controls are required. The investigation established the Win32 behavior under Wine. Native Windows UIA provider behavior remains unverified. [Microsoft Toggle pattern](https://learn.microsoft.com/en-us/windows/win32/winauto/uiauto-implementingtoggle)
 
 The process selector compares the full executable path in the current session, checks the main frame's class, owner and PID, and requires a unique matching toolbar command. A process restart discards cached control identity and Journal evidence. Access denial or ambiguity fails closed. Distinct installation paths distinguish simultaneous terminals. Multiple processes from the same executable path cannot be selected individually.
 
-Journal monitoring reads only today's UTF-16 terminal `logs\yyyyMMdd.log`. It recognizes complete English platform records from the Experts source for “automated trading is enabled” and “automated trading is disabled.” It checks the install folder or the data folder's `origin.txt`, filters by process start time, and reads at most the most recent 256 KiB per poll. Journal buffering, date rollover, localization, rotation and a large burst of records can delay or omit evidence. It never reads EA-specific MQL5 logs or alters the terminal configuration.
+Journal monitoring reads only today's UTF-16 terminal `logs\yyyyMMdd.log`. It recognizes complete English platform records from the Experts source for “automated trading is enabled” and “automated trading is disabled,” including records that give a reason for disabling. It checks the install folder or the data folder's `origin.txt`, filters by process start time, and reads at most the most recent 256 KiB per poll. Journal buffering, date rollover, localization, rotation and a large burst of records can delay or omit evidence. It never reads EA-specific MQL5 logs or alters the terminal configuration.
 
 ## Verify on your Windows installation
 
@@ -74,8 +77,9 @@ Use a demo or disconnected test installation when manually changing the trading 
 1. In the target terminal manually set the global button on, then off. Run the corresponding check after each change. Examine the Journal timestamp when using `-ExpectJournal`. The terminal may take time to flush the record.
 2. Repeat with MT5 minimized, resized and behind another application. Compare the displayed mark upon returning. Record any delayed or UNKNOWN reading.
 3. With two installations open, change only the second. Verify the first snapshot still identifies the first executable and PID.
-4. Close the selected terminal. Run `Verify-Live.ps1 -ExpectAvailability CLOSED`. Reopen it, run the RUNNING check, and confirm a new PID or start time. A prior process's Journal event must be absent.
-5. Sign out and back in. Check the task state and the timestamp of the new startup log entry. Remove the task with the command below and confirm it disappears.
+4. With the background monitor stopped, turn Algo Trading off and minimize MT5. Start the task and check the background log for “Waiting for restored, active MT5 window.” Restore and select MT5. Confirm that the checkbox is enabled and the log says “Enabled and verified in terminal Options.”
+5. Close the selected terminal. Run `Verify-Live.ps1 -ExpectAvailability CLOSED`. Reopen it, run the RUNNING check, and confirm a new PID or start time. A prior process's Journal event must be absent.
+6. Sign out and back in. Check the task state and the timestamp of the new startup log entry. Remove the task with the command below and confirm it disappears.
 
 The recorded results and environment are in [verification.md](verification.md).
 

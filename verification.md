@@ -1,5 +1,11 @@
 # Recorded verification
 
+## Automatic recovery on 4 December 2026
+
+The self-contained Windows x64 build ran against an isolated MT5 build 6331 on macOS under Wine. The terminal was switched off and minimized before the worker started. The log reported “Waiting for restored, active MT5 window.” The main window stayed minimized and enabled, with no Options dialog and toolbar state 4. After the terminal was restored and brought to the foreground, the worker opened Options, checked and applied the global option, then reopened Options and verified the checked state. The toolbar then reported state 5. The test used the toolbar as a trigger without a configured Journal. Native Windows execution remains unverified.
+
+## Initial monitor-only release
+
 Test date was 23 November 2026. The host was macOS on ARM64. The application ran as a Windows x64 executable using the Wine 11.1 distribution shipped with MetaTrader 5. Tests used isolated portable terminal copies, without copying accounts, credentials or EA configuration from the installed trading profile.
 
 The investigated MetaQuotes x64 executable identified itself in its terminal Journal as build 6316. Its SHA-256 was `cd72af4d07378b9c042ea264721141f28eec8104d7234d2c43d63dbd1e55f473`. The targeted terminal and a second installation had distinct executable paths within the same test desktop.

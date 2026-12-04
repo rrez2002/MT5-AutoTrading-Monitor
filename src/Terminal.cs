@@ -5,7 +5,10 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Mt5Monitor;
 
-internal record Observation(string Availability, int? Pid, long? Started, string Toolbar, string Detail);
+internal record Observation(string Availability, int? Pid, long? Started, string Toolbar, string Detail)
+{
+    internal nint Frame { get; init; }
+}
 
 internal sealed class Terminal(string path)
 {
@@ -83,11 +86,11 @@ internal sealed class Terminal(string path)
             !Win.IsChild(frame, bar) || !Win.OwnedBy(frame, target.Id) || !Win.OwnedBy(bar, target.Id) ||
             !Win.IsWindowEnabled(frame))
             return Result("UNKNOWN", "Toolbar unavailable or indeterminate");
-        return Result((state.Value & 1) != 0 ? "CHECKED" : "UNCHECKED", "Displayed check mark can lag terminal state");
+        return Result((state.Value & 1) != 0 ? "CHECKED" : "UNCHECKED", "Displayed check mark can lag terminal state") with { Frame = frame };
     }
 }
 
-internal static class Win
+internal static partial class Win
 {
     internal delegate bool Visitor(nint window, nint context);
     [DllImport("kernel32")] internal static extern SafeProcessHandle OpenProcess(uint access, bool inherit, int pid);
@@ -106,6 +109,9 @@ internal static class Win
     [DllImport("user32", CharSet = CharSet.Unicode)] static extern int LoadString(nint module, uint id, StringBuilder text, int size);
 
     internal static bool IdentifiesAlgoTrading(string executable, uint id)
+        => HasResource(executable, id, "Allow or prohibit Algo Trading, Ctrl+E\nAlgo Trading");
+
+    internal static bool HasResource(string executable, uint id, string expected)
     {
         // Resource-only mapping. Never execute terminal code in the monitor.
         nint module = LoadLibraryEx(executable, 0, 0x02 | 0x20);
@@ -114,7 +120,7 @@ internal static class Win
         {
             var text = new StringBuilder(256);
             return LoadString(module, id, text, text.Capacity) > 0 &&
-                text.ToString() == "Allow or prohibit Algo Trading, Ctrl+E\nAlgo Trading";
+                text.ToString() == expected;
         }
         finally { FreeLibrary(module); }
     }
