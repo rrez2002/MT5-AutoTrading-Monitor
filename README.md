@@ -1,8 +1,12 @@
 # MT5-AutoTrading-Monitor
 
+[راهنمای فارسی](README.fa.md)
+
 A self-contained C#/.NET 10 background application for x64 Windows 10/11. **This release runs in monitor-only mode.** A live test showed that MT5 could change its global trading permission while its standard toolbar still exposed the previous check mark. The terminal Journal eventually confirmed the change. Automatically activating that button on the stale reading could turn trading off.
 
-## Install
+## Install once and run automatically
+
+Run the installer once. It starts the monitor immediately and schedules it to start again when you sign in after a Windows restart. You can close PowerShell after installation.
 
 Extract the complete release ZIP. From the extracted directory, run the following in 64-bit PowerShell as the Windows user who runs MT5. Substitute the full executable path for the installation you want to watch.
 
