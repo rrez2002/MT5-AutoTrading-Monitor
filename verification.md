@@ -1,5 +1,23 @@
 # Recorded verification
 
+## Guard 1.2.0 on 30 December 2026
+
+The former report constructor hard-coded UNKNOWN. The foreground checks rejected both background frames and dialogs still acquiring focus. A failed toolbar probe discarded a usable frame. Waiting for focus did not consume a retry or have a deadline. Fixed sleeps after direction keys did not verify tab selection. The reported 58 records were summarized by the user. The original JSONL was unavailable for independent recounting.
+
+The Release build passed with warnings treated as errors. Nine Journal checks and the deterministic recovery tests passed under .NET SDK 10.0.404. Tests cover delayed and out-of-order events, disabled-with-reason, restart and PID reuse, read-only snapshots, missing toolbar, timeout, cancellation, stale evidence, bounded retries and read-only verification after submission.
+
+The live lab used Wine 11.1 on macOS ARM64 with an isolated portable copy of MT5 x64 build 6331. No trading account or EA was configured. The final self-contained executable SHA-256 was `c5a782ecc1d5256a7511537296ea37689c1c27881ed2cd6cf0964234eccd1205`.
+
+| Scenario | Observed result |
+|---|---|
+| Minimized with another application in front | The external probe recorded iconic true and active false. At 22:39:01 --once estimated OFF. At 22:39:02 the worker verified ON in reopened Options. The toolbar then became CHECKED. A separate read confirmed ON. The frame remained minimized but acquired activation. |
+| Second disable during cooldown | The lab generated an OFF at 22:39:13.788. The worker saw the Journal event at 22:39:16, verified ON at 22:39:17 and did not replay that OFF. |
+| Restart guard with stale Journal | At 22:40:10 the latest event was still OFF. The guard read ON in Options and left the checkbox enabled. An Options change did not consistently produce a matching Journal ON. |
+| Restart MT5 | During development the guard observed CLOSED, then PID 848 replacing 304 with a new start time. The prior enable persisted. The final binary also reported CLOSED with no Journal or recovery state on exit. |
+| Idle cost | Worker CPU time increased by 0.21 seconds over approximately 37 seconds in a short idle Wine sample. This excludes Wine server and terminal CPU. |
+
+Native Windows 10/11, build 5975 and scheduled task installation remain untested. Use the demo checks in README.md. A successful Options read verifies the saved platform option at that instant. There is no continuous external proof of trade execution permission.
+
 ## Automatic recovery on 4 December 2026
 
 The self-contained Windows x64 build ran against an isolated MT5 build 6331 on macOS under Wine. The terminal was switched off and minimized before the worker started. The log reported “Waiting for restored, active MT5 window.” The main window stayed minimized and enabled, with no Options dialog and toolbar state 4. After the terminal was restored and brought to the foreground, the worker opened Options, checked and applied the global option, then reopened Options and verified the checked state. The toolbar then reported state 5. The test used the toolbar as a trigger without a configured Journal. Native Windows execution remains unverified.

@@ -75,7 +75,8 @@ internal sealed class Journal(string? folder, string terminal)
             };
             if (state == null || !TimeSpan.TryParseExact(fields[2], @"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture, out var time)) continue;
             var local = day.Add(time);
-            if (local.ToUniversalTime().Ticks >= ticks && local <= DateTime.Now)
+            if (local.ToUniversalTime().Ticks >= ticks && local <= DateTime.Now &&
+                (latest is null || local >= latest.LocalTime))
                 latest = new(local, state);
         }
         offset = start + complete * 2L;
