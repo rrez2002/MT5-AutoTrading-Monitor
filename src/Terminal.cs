@@ -53,7 +53,8 @@ internal sealed class Terminal(string path)
         }
 
         var target = matches[0];
-        Observation Result(string indicator, string detail) => new("RUNNING", target.Id, target.Start, indicator, detail);
+        nint frame = 0;
+        Observation Result(string indicator, string detail) => new("RUNNING", target.Id, target.Start, indicator, detail) { Frame = frame };
         if (generation != target)
         {
             verified = Win.IdentifiesAlgoTrading(path, AlgoCommand);
@@ -66,9 +67,9 @@ internal sealed class Terminal(string path)
                 frames.Add(w);
             return true;
         }, 0) || frames.Count != 1) return Result("UNKNOWN", "Main window missing or ambiguous");
+        if (!Win.IsWindowEnabled(frames[0])) return Result("UNKNOWN", "Main window disabled or modal");
+        frame = frames[0];
         if (!verified) return Result("UNKNOWN", "Unrecognized Algo Trading command resource");
-        var frame = frames[0];
-        if (!Win.IsWindowEnabled(frame)) return Result("UNKNOWN", "Main window disabled or modal");
         var bars = new List<nint>();
         bool timedOut = false;
         Win.EnumChildWindows(frame, (w, _) =>
@@ -86,7 +87,7 @@ internal sealed class Terminal(string path)
             !Win.IsChild(frame, bar) || !Win.OwnedBy(frame, target.Id) || !Win.OwnedBy(bar, target.Id) ||
             !Win.IsWindowEnabled(frame))
             return Result("UNKNOWN", "Toolbar unavailable or indeterminate");
-        return Result((state.Value & 1) != 0 ? "CHECKED" : "UNCHECKED", "Displayed check mark can lag terminal state") with { Frame = frame };
+        return Result((state.Value & 1) != 0 ? "CHECKED" : "UNCHECKED", "Displayed check mark can lag terminal state");
     }
 }
 

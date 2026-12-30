@@ -4,7 +4,7 @@ using System.Text.Json;
 using Mt5Monitor;
 
 internal record Settings(string TerminalPath, string? DataFolder = null, int PollMilliseconds = 350);
-internal record Report(string GlobalState, string Mode, Observation Target, JournalEvent? LastJournalEvent, string JournalStatus, string? Recovery);
+internal record Report(string GlobalState, string StateSource, string Mode, Observation Target, JournalEvent? LastJournalEvent, string JournalStatus, string? Recovery);
 internal static class Program
 {
     static readonly string Home = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MT5-AutoTrading-Monitor");
@@ -29,7 +29,7 @@ internal static class Program
             string? folder = settings.DataFolder is null ? null : Path.TrimEndingDirectorySeparator(Path.GetFullPath(settings.DataFolder));
             var terminal = new Terminal(path);
             var journal = new Journal(folder, path);
-            var recovery = new Recovery(path);
+            var recovery = new Recovery(new Options(path).Visit);
             string id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(path.ToUpperInvariant())))[..16];
             using var mutex = new Mutex(false, @"Local\MT5-AutoTrading-Monitor-" + id);
             if (!once)
@@ -48,8 +48,8 @@ internal static class Program
                 (JournalEvent? Event, string Status) history;
                 try { history = journal.Read(observation); }
                 catch (Exception e) when (Recoverable(e)) { history = (null, "Journal unavailable: " + e.GetType().Name); }
-                string? recoveryResult = once ? null : recovery.Check(observation, history.Event);
-                var report = new Report("UNKNOWN", once ? "MONITOR_ONLY" : "AUTO_RECOVERY", observation, history.Event, history.Status, recoveryResult);
+                var state = recovery.Check(observation, history.Event, Environment.TickCount64, DateTime.Now, once);
+                var report = new Report(state.GlobalState, state.Source, once ? "MONITOR_ONLY" : "AUTO_RECOVERY", observation, history.Event, history.Status, state.Result);
                 if (report != previous)
                 {
                     string line = JsonSerializer.Serialize(new { Time = DateTimeOffset.Now, TerminalPath = path, Report = report });

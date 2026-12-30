@@ -8,5 +8,6 @@
   <ItemGroup>
     <Compile Include="../src/Terminal.cs" Link="Terminal.cs" />
     <Compile Include="../src/Journal.cs" Link="Journal.cs" />
+    <Compile Include="../src/RecoveryPolicy.cs" Link="RecoveryPolicy.cs" />
   </ItemGroup>
 </Project>
